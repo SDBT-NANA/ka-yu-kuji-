@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="ka-yu KUJI">
+  <title>OUTSET ka-yu KUJI</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+    :root {
+      --red: #CC0000;
+      --dark: #080808;
+      --white: #F0EDE8;
+      --gray: #888;
+    }
+
+    body {
+      font-family: -apple-system, 'Hiragino Sans', sans-serif;
+      background: var(--dark);
+      height: 100dvh;
+      overflow: hidden;
+      color: var(--white);
+      user-select: none;
+    }
+
+    .checker {
+      position: fixed; inset: 0; z-index: 0;
+      background-image: repeating-conic-gradient(#160000 0% 25%, #080808 0% 50%);
+      background-size: 40px 40px;
+    }
+
+    /* ======= 共通レイヤー ======= */
+    .screen {
+      position: fixed; inset: 0; z-index: 10;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .screen.active { display: flex; }
+
+    /* ======= 待機画面 ======= */
+    #scStandby {
+      gap: 0;
+      cursor: pointer;
+    }
+
+    .logo-sub {
+      font-size: 0.6rem;
+      letter-spacing: 0.45em;
+      color: var(--red);
+      margin-bottom: 10px;
+    }
+
+    .logo-main {
+      font-size: clamp(2.6rem, 12vw, 5rem);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      line-height: 1.0;
+      text-align: center;
+      text-shadow: 3px 3px 0 #000, 0 0 40px rgba(200,0,0,0.3);
+    }
+
+    .logo-main em { color: var(--red); font-style: normal; }
+
+    .logo-divider {
+      width: 100px; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--red), transparent);
+      margin: 18px auto;
+    }
+
+    /* 枚数セレクター */
+    .count-select-label {
+      font-size: 0.58rem;
+      letter-spacing: 0.4em;
+      color: #444;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .count-select {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 340px;
+    }
+
+    .count-btn {
+      width: 46px; height: 46px;
+      border: 1px solid #2a2a2a;
+      background: #0d0d0d;
+      color: #555;
+      font-size: 1.1rem;
+      font-weight: 900;
+      border-radius: 0;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+
+    .count-btn.selected {
+      background: var(--red);
+      border-color: var(--red);
+      color: var(--white);
+    }
+
+    /* キャラクター */
+    .character-wrap {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      margin-bottom: 4px;
+      cursor: pointer;
+    }
+
+    .character-img {
+      width: 160px;
+      height: 160px;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 20px rgba(204,0,0,0.35));
+      animation: char-float 3s ease-in-out infinite;
+      transition: transform 0.1s;
+    }
+
+    .character-img:active {
+      transform: scale(0.94);
+    }
+
+    @keyframes char-float {
+      0%,100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    .touch-hint {
+      margin-top: 6px;
+      font-size: 0.65rem;
+      letter-spacing: 0.35em;
+      color: #444;
+      text-transform: uppercase;
+      animation: blink 2s ease-in-out infinite;
+    }
+
+    @keyframes blink { 0%,100%{opacity:0.4;} 50%{opacity:1;} }
+
+    /* ======= 抽選中画面 ======= */
+    #scDraw {
+      background: #000;
+      cursor: pointer;
+      gap: 10px;
+    }
+
+    .draw-counter {
+      font-size: 0.6rem;
+      letter-spacing: 0.35em;
+      color: #444;
+      text-transform: uppercase;
+    }
+
+    /* 抽選中キャラ */
+    .draw-char {
+      width: 200px;
+      height: 200px;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 24px rgba(204,0,0,0.4));
+      animation: draw-char-shake 0.5s ease-in-out infinite;
+    }
+
+    @keyframes draw-char-shake {
+      0%,100% { transform: rotate(-3deg) scale(1); }
+      50% { transform: rotate(3deg) scale(1.04); }
+    }
+
+    .draw-char.still {
+      animation: none;
+      transform: none;
+    }
+
+    .draw-result-main {
+      font-size: clamp(2.8rem, 14vw, 6rem);
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-align: center;
+      line-height: 1;
+      transition: none;
+      display: none;
+    }
+
+    .draw-result-main.pop {
+      display: block;
+      animation: pop 0.25s cubic-bezier(0.22,1,0.36,1);
+    }
+
+    @keyframes pop {
+      0% { transform: scale(0.65); opacity:0; }
+      100% { transform: scale(1); opacity:1; }
+    }
+
+    .draw-next-hint {
+      margin-top: 16px;
+      font-size: 0.65rem;
+      letter-spacing: 0.35em;
+      color: #333;
+      text-transform: uppercase;
+      animation: blink 1.5s ease-in-out infinite;
+    }
+
+    /* 進捗バー */
+    .progress-bar-wrap {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 4px;
+      background: #111;
+      z-index: 50;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: var(--red);
+      transition: width 0.25s;
+    }
+
+    /* ======= 結果まとめ画面 ======= */
+    #scSummary {
+      padding: 20px 20px 60px;
+      overflow-y: auto;
+      justify-content: flex-start;
+      gap: 0;
+    }
+
+    .summary-title {
+      font-size: 0.65rem;
+      letter-spacing: 0.4em;
+      color: var(--red);
+      text-transform: uppercase;
+      margin-top: 20px;
+      margin-bottom: 16px;
+      text-align: center;
+      width: 100%;
+    }
+
+    .summary-list {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .summary-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      background: #0d0d0d;
+      border-left: 3px solid var(--red);
+    }
+
+    .summary-num {
+      font-size: 1.4rem;
+      font-weight: 900;
+      min-width: 36px;
+      text-align: center;
+    }
+
+    .summary-name {
+      font-size: 0.9rem;
+      line-height: 1.3;
+    }
+
+    .summary-count {
+      margin-left: auto;
+      font-size: 0.75rem;
+      color: #555;
+      white-space: nowrap;
+    }
+
+    .btn-reset {
+      margin-top: 24px;
+      background: var(--red);
+      color: var(--white);
+      border: none;
+      padding: 16px 40px;
+      font-size: 0.85rem;
+      font-weight: 900;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      cursor: pointer;
+      font-family: inherit;
+      width: 100%;
+      max-width: 420px;
+    }
+
+    /* ======= フラッシュ ======= */
+    #flash {
+      position: fixed; inset: 0; z-index: 99;
+      pointer-events: none; opacity: 0;
+      background: #fff;
+    }
+
+    /* ======= スタッフパネル ======= */
+    #staffBtn {
+      position: fixed; bottom: 16px; right: 16px; z-index: 200;
+      background: none;
+      border: 1px solid #222;
+      color: #2a2a2a;
+      font-size: 0.55rem;
+      letter-spacing: 0.2em;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-family: inherit;
+      text-transform: uppercase;
+    }
+
+    #staffPanel {
+      position: fixed; inset: 0; z-index: 300;
+      background: #050505;
+      display: none;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 32px 18px 60px;
+    }
+
+    .sp-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+
+    .sp-header h2 {
+      font-size: 0.65rem;
+      letter-spacing: 0.35em;
+      color: var(--red);
+      text-transform: uppercase;
+    }
+
+    .sp-close {
+      background: none;
+      border: 1px solid #2a2a2a;
+      color: #555;
+      padding: 7px 14px;
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+      cursor: pointer;
+      font-family: inherit;
+      text-transform: uppercase;
+    }
+
+    .sp-section {
+      font-size: 0.58rem;
+      letter-spacing: 0.3em;
+      color: var(--red);
+      text-transform: uppercase;
+      border-bottom: 1px solid #181818;
+      padding-bottom: 6px;
+      margin: 20px 0 12px;
+    }
+
+    /* 枚数セット */
+    .count-setter {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin-bottom: 6px;
+    }
+
+    .count-setter button {
+      background: #111;
+      border: 1px solid #2a2a2a;
+      color: var(--white);
+      font-size: 1.4rem;
+      width: 52px; height: 52px;
+      cursor: pointer;
+      font-family: inherit;
+      flex-shrink: 0;
+    }
+
+    .count-setter button:hover { background: #1a1a1a; }
+
+    .count-val {
+      flex: 1;
+      text-align: center;
+      font-size: 2rem;
+      font-weight: 900;
+      color: var(--white);
+      background: #0d0d0d;
+      border-top: 1px solid #2a2a2a;
+      border-bottom: 1px solid #2a2a2a;
+      height: 52px;
+      line-height: 52px;
+    }
+
+    .count-presets {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .count-presets button {
+      background: #111;
+      border: 1px solid #2a2a2a;
+      color: #888;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .count-presets button:hover { border-color: var(--red); color: var(--white); }
+
+    /* 景品一覧 */
+    .prize-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .prize-row {
+      display: grid;
+      grid-template-columns: 1fr 70px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .prize-row .prize-name {
+      font-size: 0.8rem;
+      color: #aaa;
+      padding: 4px 0;
+      line-height: 1.4;
+    }
+
+    .prize-row input[type="number"] {
+      background: #0d0d0d;
+      border: 1px solid #2a2a2a;
+      padding: 8px;
+      font-size: 0.9rem;
+      color: var(--white);
+      outline: none;
+      width: 100%;
+      font-family: inherit;
+      text-align: center;
+    }
+
+    .prize-row input:focus { border-color: var(--red); }
+
+    .prize-total {
+      font-size: 0.7rem;
+      color: #444;
+      letter-spacing: 0.1em;
+      margin-top: 8px;
+      text-align: right;
+    }
+
+    /* 在庫状況 */
+    .stock-list { display: flex; flex-direction: column; gap: 6px; }
+
+    .stock-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      background: #0d0d0d;
+      font-size: 0.8rem;
+    }
+
+    .stock-name { flex: 1; color: #aaa; font-size: 0.75rem; }
+
+    .stock-bar-wrap {
+      width: 80px; height: 4px;
+      background: #1a1a1a;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .stock-bar { height: 100%; background: var(--red); }
+    .stock-num { color: #555; font-size: 0.75rem; min-width: 40px; text-align: right; }
+
+    .btn-reset-stock {
+      margin-top: 12px;
+      background: none;
+      border: 1px solid #2a2a2a;
+      color: #444;
+      padding: 8px;
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+      cursor: pointer;
+      font-family: inherit;
+      text-transform: uppercase;
+      width: 100%;
+    }
+
+    .btn-reset-stock:hover { border-color: var(--red); color: var(--red); }
+  </style>
+</head>
+<body>
+
+<div class="checker"></div>
+<div id="flash"></div>
+
+<!-- 待機 -->
+<div class="screen active" id="scStandby" onclick="onStandbyTap()">
+  <div class="logo-sub">OUTSET PRESENTS</div>
+  <div class="logo-main">KA-YU<br><em>KUJI</em></div>
+  <div class="logo-divider"></div>
+  <div class="count-select-label">— 枚数を選んでタップ —</div>
+  <div class="count-select" id="countSelect"></div>
+  <div class="character-wrap" onclick="onStandbyTap()">
+    <img class="character-img" src="character.png" alt="ka-yu">
+  </div>
+  <div class="touch-hint">— TOUCH TO DRAW —</div>
+</div>
+
+<!-- 抽選中 -->
+<div class="screen" id="scDraw" onclick="onDrawTap()">
+  <div class="draw-counter" id="drawCounter">1 / 1</div>
+  <img class="draw-char" id="drawChar" src="character.png" alt="">
+  <div class="draw-result-main" id="drawResult"></div>
+  <div class="draw-next-hint" id="drawNextHint">— TAP TO DRAW —</div>
+  <div class="progress-bar-wrap">
+    <div class="progress-bar" id="progressBar" style="width:0%"></div>
+  </div>
+</div>
+
+<!-- まとめ -->
+<div class="screen" id="scSummary">
+  <div class="summary-title">— YOUR RESULTS —</div>
+  <div class="summary-list" id="summaryList"></div>
+  <button class="btn-reset" onclick="resetAll()" style="margin-top:24px">— NEXT PERSON —</button>
+</div>
+
+<!-- スタッフボタン -->
+<button id="staffBtn" onclick="openStaff()">STAFF</button>
+
+<!-- スタッフパネル -->
+<div id="staffPanel">
+  <div class="sp-header">
+    <h2>Staff Panel</h2>
+    <button class="sp-close" onclick="closeStaff()">✕ Close</button>
+  </div>
+
+  <div class="sp-section">Draw Count (per person)</div>
+  <div class="count-setter">
+    <button onclick="adjustCount(-1)">－</button>
+    <div class="count-val" id="staffCount">1</div>
+    <button onclick="adjustCount(+1)">＋</button>
+  </div>
+  <div class="count-presets">
+    <button onclick="setCount(1)">1回</button>
+    <button onclick="setCount(3)">3回</button>
+    <button onclick="setCount(5)">5回</button>
+    <button onclick="setCount(10)">10回</button>
+  </div>
+
+  <div class="sp-section">Prize Stock</div>
+  <div class="prize-list" id="prizeList"></div>
+  <div class="prize-total" id="prizeTotalHint"></div>
+
+  <div class="sp-section">Stock Status</div>
+  <div class="stock-list" id="stockList"></div>
+  <button class="btn-reset-stock" onclick="resetStock()">↺ Reset All Stock</button>
+</div>
+
+<script>
+// ======= 初期景品定義 =======
+const DEFAULT_PRIZES = [
+  { name: 'アクリルスタンド（白）', init: 1 },
+  { name: 'アクリルスタンド（赤）', init: 1 },
+  { name: 'A2ポスター', init: 26 },
+  { name: 'A4シール', init: 30 },
+  { name: '缶バッジ', init: 36 },
+  { name: 'ANOTHER JACKET', init: 900 },
+];
+
+// ======= 状態 =======
+let prizes = loadPrizes();
+let drawCount = parseInt(localStorage.getItem('kayu-drawCount') || '1');
+let currentSession = []; // 今回のセッション結果
+let sessionIdx = 0;      // 何回目か
+let results = [];        // 各回の結果インデックス
+let waiting = true;      // タップ待ち（true=引く前, false=引き終わり表示中）
+let history = JSON.parse(localStorage.getItem('kayu-history2') || '[]');
+
+function loadPrizes() {
+  const saved = localStorage.getItem('kayu-prizes2');
+  if (saved) return JSON.parse(saved);
+  return DEFAULT_PRIZES.map(p => ({ name: p.name, init: p.init, stock: p.init }));
+}
+
+function savePrizes() { localStorage.setItem('kayu-prizes2', JSON.stringify(prizes)); }
+function saveDrawCount() { localStorage.setItem('kayu-drawCount', drawCount); }
+
+// ======= 抽選ロジック =======
+function buildPool() {
+  const pool = [];
+  prizes.forEach((p, i) => {
+    if (p.stock > 0) pool.push(i);
+  });
+  return pool;
+}
+
+function drawOne() {
+  const pool = buildPool();
+  if (!pool.length) return -1;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+// ======= 画面切替 =======
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ======= 待機 → 抽選開始 =======
+function onStandbyTap() {
+  currentSession = [];
+  results = [];
+  sessionIdx = 0;
+  waiting = true;
+
+  // drawCount分の結果を先に計算
+  for (let i = 0; i < drawCount; i++) {
+    const idx = drawOne();
+    results.push(idx);
+    if (idx >= 0) prizes[idx].stock--;
+  }
+  savePrizes();
+
+  updateDrawScreen();
+  showScreen('scDraw');
+}
+
+// ======= 抽選中タップ =======
+function onDrawTap() {
+  if (waiting) {
+    // 結果を表示
+    const idx = results[sessionIdx];
+    const p = idx >= 0 ? prizes[idx] : null;
+    const name = p ? p.name : '在庫なし';
+    const color = COLORS[idx >= 0 ? idx % COLORS.length : COLORS.length - 1];
+
+    // キャラを隠して結果テキストを表示
+    document.getElementById('drawChar').style.display = 'none';
+    const el = document.getElementById('drawResult');
+    el.textContent = name;
+    el.style.color = color;
+    el.classList.remove('pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
+
+    doFlash();
+
+    currentSession.push({ name, colorIdx: idx >= 0 ? idx : prizes.length - 1 });
+    waiting = false;
+
+    const hint = document.getElementById('drawNextHint');
+    if (sessionIdx >= drawCount - 1) {
+      hint.textContent = '— TAP TO FINISH —';
+    } else {
+      hint.textContent = '— TAP TO CONTINUE —';
+    }
+
+    updateProgress(sessionIdx + 1);
+
+  } else {
+    // 次へ or 終了
+    sessionIdx++;
+    if (sessionIdx >= drawCount) {
+      finishSession();
+    } else {
+      waiting = true;
+      updateDrawScreen();
+    }
+  }
+}
+
+function updateDrawScreen() {
+  document.getElementById('drawCounter').textContent = `${sessionIdx + 1} / ${drawCount}`;
+  const el = document.getElementById('drawResult');
+  el.textContent = '';
+  el.className = 'draw-result-main'; // popクラスを外してdisplay:none状態に戻す
+  document.getElementById('drawChar').style.display = '';
+  document.getElementById('drawNextHint').textContent = '— TAP TO DRAW —';
+  updateProgress(sessionIdx);
+}
+
+function updateProgress(done) {
+  document.getElementById('progressBar').style.width = `${(done / drawCount) * 100}%`;
+  document.getElementById('drawCounter').textContent = `${Math.min(done + 1, drawCount)} / ${drawCount}`;
+}
+
+function finishSession() {
+  // 履歴保存
+  const now = new Date();
+  const t = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+  history.unshift({ session: currentSession, time: t });
+  if (history.length > 100) history.pop();
+  localStorage.setItem('kayu-history2', JSON.stringify(history));
+
+  showSummary();
+}
+
+// ======= サマリー =======
+function showSummary() {
+  // 結果を集計
+  const counts = {};
+  const colorMap = {};
+  currentSession.forEach(r => {
+    counts[r.name] = (counts[r.name] || 0) + 1;
+    colorMap[r.name] = r.colorIdx;
+  });
+
+  const list = document.getElementById('summaryList');
+  list.innerHTML = Object.entries(counts).map(([name, cnt]) => {
+    const color = COLORS[colorMap[name] % COLORS.length];
+    return `<div class="summary-item">
+      <div class="summary-num" style="color:${color}">×${cnt}</div>
+      <div class="summary-name">${name}</div>
+    </div>`;
+  }).join('');
+
+  showScreen('scSummary');
+}
+
+function resetAll() {
+  sessionIdx = 0;
+  currentSession = [];
+  results = [];
+  waiting = true;
+  document.getElementById('progressBar').style.width = '0%';
+  renderCountSelect();
+  showScreen('scStandby');
+}
+
+// ======= フラッシュ =======
+function doFlash() {
+  const f = document.getElementById('flash');
+  f.style.background = '#fff';
+  f.style.opacity = '0.2';
+  f.style.transition = 'opacity 0s';
+  setTimeout(() => { f.style.transition = 'opacity 0.2s'; f.style.opacity = '0'; }, 40);
+}
+
+// ======= 色 =======
+const COLORS = ['#FFD700','#C0C0C0','#CD7F32','#E06060','#A080D0','#50B880','#6090D0','#CC0000'];
+
+// ======= スタッフパネル =======
+function openStaff() {
+  renderPrizeList();
+  renderStockList();
+  document.getElementById('staffCount').textContent = drawCount;
+  document.getElementById('staffPanel').style.display = 'flex';
+}
+
+function closeStaff() {
+  document.getElementById('staffPanel').style.display = 'none';
+  renderCountSelect();
+}
+
+function adjustCount(d) {
+  drawCount = Math.max(1, Math.min(30, drawCount + d));
+  document.getElementById('staffCount').textContent = drawCount;
+  saveDrawCount();
+}
+
+function setCount(n) {
+  drawCount = n;
+  document.getElementById('staffCount').textContent = n;
+  saveDrawCount();
+}
+
+function renderPrizeList() {
+  const list = document.getElementById('prizeList');
+  list.innerHTML = prizes.map((p, i) => `
+    <div class="prize-row">
+      <div class="prize-name">${p.name}</div>
+      <input type="number" value="${p.stock}" min="0"
+        oninput="prizes[${i}].stock=parseInt(this.value)||0;prizes[${i}].init=Math.max(prizes[${i}].init,prizes[${i}].stock);savePrizes();renderStockList()">
+    </div>
+  `).join('');
+  updatePrizeTotal();
+}
+
+function updatePrizeTotal() {
+  const total = prizes.reduce((s, p) => s + p.stock, 0);
+  document.getElementById('prizeTotalHint').textContent = `在庫合計: ${total}`;
+}
+
+function renderStockList() {
+  const list = document.getElementById('stockList');
+  list.innerHTML = prizes.map(p => {
+    const pct = p.init > 0 ? Math.round((p.stock / p.init) * 100) : 0;
+    return `<div class="stock-item">
+      <div class="stock-name">${p.name}</div>
+      <div class="stock-bar-wrap"><div class="stock-bar" style="width:${pct}%"></div></div>
+      <div class="stock-num">${p.stock}</div>
+    </div>`;
+  }).join('');
+}
+
+function resetStock() {
+  if (!confirm('在庫をリセットしますか？')) return;
+  prizes = DEFAULT_PRIZES.map(p => ({ name: p.name, init: p.init, stock: p.init }));
+  savePrizes();
+  renderPrizeList();
+  renderStockList();
+}
+
+// ======= 枚数セレクター =======
+function renderCountSelect() {
+  const wrap = document.getElementById('countSelect');
+  wrap.innerHTML = Array.from({length: 10}, (_, i) => i + 1).map(n => `
+    <button class="count-btn${n === drawCount ? ' selected' : ''}"
+      onclick="selectCount(${n}, event)">${n}</button>
+  `).join('');
+}
+
+function selectCount(n, e) {
+  e.stopPropagation(); // 親（待機画面）へのタップ伝播を止める
+  drawCount = n;
+  saveDrawCount();
+  renderCountSelect();
+}
+
+// ======= 初期化 =======
+renderCountSelect();
+
+// PWA Service Worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js');
+}
+</script>
+</body>
+</html>
