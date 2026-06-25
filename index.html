@@ -59,7 +59,6 @@
       font-size: clamp(2.6rem, 12vw, 5rem);
       font-weight: 900;
       letter-spacing: 0.06em;
-      text-transform: uppercase;
       line-height: 1.0;
       text-align: center;
       text-shadow: 3px 3px 0 #000, 0 0 40px rgba(200,0,0,0.3);
@@ -505,7 +504,7 @@
 <!-- 待機 -->
 <div class="screen active" id="scStandby" onclick="onStandbyTap()">
   <div class="logo-sub">OUTSET PRESENTS</div>
-  <div class="logo-main">KA-YU<br><em>KUJI</em></div>
+  <div class="logo-main">ka-yu<br><em>KUJI</em></div>
   <div class="logo-divider"></div>
   <div class="count-select-label">— 枚数を選んでタップ —</div>
   <div class="count-select" id="countSelect"></div>
@@ -595,18 +594,16 @@ function savePrizes() { localStorage.setItem('kayu-prizes2', JSON.stringify(priz
 function saveDrawCount() { localStorage.setItem('kayu-drawCount', drawCount); }
 
 // ======= 抽選ロジック =======
-function buildPool() {
-  const pool = [];
-  prizes.forEach((p, i) => {
-    if (p.stock > 0) pool.push(i);
-  });
-  return pool;
-}
-
 function drawOne() {
-  const pool = buildPool();
-  if (!pool.length) return -1;
-  return pool[Math.floor(Math.random() * pool.length)];
+  // 在庫数に比例した重み付き抽選
+  const total = prizes.reduce((s, p) => s + p.stock, 0);
+  if (total === 0) return -1;
+  let r = Math.floor(Math.random() * total);
+  for (let i = 0; i < prizes.length; i++) {
+    r -= prizes[i].stock;
+    if (r < 0) return i;
+  }
+  return prizes.length - 1;
 }
 
 // ======= 画面切替 =======
