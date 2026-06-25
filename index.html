@@ -606,6 +606,41 @@ function drawOne() {
   return prizes.length - 1;
 }
 
+function drawOneExcluding(excludeIdx) {
+  // 特定の景品を除いて重み付き抽選
+  const total = prizes.reduce((s, p, i) => i === excludeIdx ? s : s + p.stock, 0);
+  if (total === 0) return -1;
+  let r = Math.floor(Math.random() * total);
+  for (let i = 0; i < prizes.length; i++) {
+    if (i === excludeIdx) continue;
+    r -= prizes[i].stock;
+    if (r < 0) return i;
+  }
+  return -1;
+}
+
+function ensureVariety(results) {
+  // 5枚以上で全部同じ景品だった場合、1枚を別の景品に差し替え
+  if (drawCount < 5) return;
+  const valid = results.filter(i => i >= 0);
+  if (valid.length === 0) return;
+  const uniqueTypes = new Set(valid);
+  if (uniqueTypes.size >= 2) return;
+
+  const dominant = valid[0];
+  // 在庫を一時的に1戻してから別の景品を引く
+  prizes[dominant].stock++;
+  const alt = drawOneExcluding(dominant);
+  prizes[dominant].stock--;
+  if (alt < 0) return; // 他に在庫がなければ諦める
+
+  // ランダムな1枚を差し替え（在庫の帳尻を合わせる）
+  const pos = Math.floor(Math.random() * results.length);
+  prizes[results[pos]].stock++; // 差し替え前の景品の在庫を戻す
+  prizes[alt].stock--;           // 新しい景品の在庫を減らす
+  results[pos] = alt;
+}
+
 // ======= 画面切替 =======
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -625,6 +660,7 @@ function onStandbyTap() {
     results.push(idx);
     if (idx >= 0) prizes[idx].stock--;
   }
+  ensureVariety(results); // 5枚以上なら多様性チェック
   savePrizes();
 
   updateDrawScreen();
