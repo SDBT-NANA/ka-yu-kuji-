@@ -566,13 +566,16 @@
 
 <script>
 // ======= 初期景品定義 =======
+// sessionOnce: true = まとめ引きセッション内で1回のみ当選可
 const DEFAULT_PRIZES = [
-  { name: 'アクリルスタンド（白）', init: 0 },
-  { name: 'アクリルスタンド（赤）', init: 0 },
-  { name: 'A2ポスター', init: 30 },
-  { name: 'A4シール', init: 30 },
-  { name: '缶バッジ', init: 45 },
-  { name: 'ANOTHER JACKET', init: 180 },
+  { name: 'サイン入りチェキ風プラスチックカード', init: 0 },
+  { name: 'チェキ風プラスチックカード', init: 0 },
+  { name: 'OUTSETステッカー', init: 0 },
+  { name: 'ka-yu THE LIVEポスター', init: 0 },
+  { name: 'ka-yu-chanメモ帳', init: 0 },
+  { name: 'ka-yu-chan 2027 PDFカレンダー', init: 0, sessionOnce: true },
+  { name: 'スニーカーアクセサリー', init: 0 },
+  { name: 'ka-yu缶バッジ', init: 0 },
 ];
 
 // ======= 状態 =======
@@ -594,12 +597,17 @@ function savePrizes() { localStorage.setItem('kayu-prizes2', JSON.stringify(priz
 function saveDrawCount() { localStorage.setItem('kayu-drawCount', drawCount); }
 
 // ======= 抽選ロジック =======
-function drawOne() {
-  // 在庫数に比例した重み付き抽選
-  const total = prizes.reduce((s, p) => s + p.stock, 0);
+// sessionOnce景品のインデックスセット（このセッションで既に当選済み）
+let sessionOnceDrewSet = new Set();
+
+function drawOne(excludeSet) {
+  // 在庫数に比例した重み付き抽選。excludeSet: このドローで除外するインデックスセット
+  const excl = excludeSet || new Set();
+  const total = prizes.reduce((s, p, i) => excl.has(i) ? s : s + p.stock, 0);
   if (total === 0) return -1;
   let r = Math.floor(Math.random() * total);
   for (let i = 0; i < prizes.length; i++) {
+    if (excl.has(i)) continue;
     r -= prizes[i].stock;
     if (r < 0) return i;
   }
@@ -653,12 +661,21 @@ function onStandbyTap() {
   results = [];
   sessionIdx = 0;
   waiting = true;
+  sessionOnceDrewSet = new Set();
 
   // drawCount分の結果を先に計算
   for (let i = 0; i < drawCount; i++) {
-    const idx = drawOne();
+    // sessionOnce景品はこのセッションで既に当選済みなら除外
+    const excl = new Set(
+      prizes.map((p, idx) => (p.sessionOnce && sessionOnceDrewSet.has(idx)) ? idx : -1)
+            .filter(idx => idx >= 0)
+    );
+    const idx = drawOne(excl);
     results.push(idx);
-    if (idx >= 0) prizes[idx].stock--;
+    if (idx >= 0) {
+      prizes[idx].stock--;
+      if (prizes[idx].sessionOnce) sessionOnceDrewSet.add(idx);
+    }
   }
   ensureVariety(results); // 5枚以上なら多様性チェック
   savePrizes();
