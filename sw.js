@@ -1,4 +1,4 @@
-const CACHE = 'kayu-kuji-v2';
+const CACHE = 'kayu-kuji-v3';
 const FILES = ['/', '/index.html', '/manifest.json', '/character.png'];
 
 self.addEventListener('install', e => {

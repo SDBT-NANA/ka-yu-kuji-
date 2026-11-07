@@ -573,7 +573,7 @@ const DEFAULT_PRIZES = [
   { name: 'OUTSETステッカー', init: 0 },
   { name: 'ka-yu THE LIVEポスター', init: 0 },
   { name: 'ka-yu-chanメモ帳', init: 0 },
-  { name: 'ka-yu-chan 2027 PDFカレンダー', init: 0, sessionOnce: true },
+  { name: 'ka-yu THE LIVE DIARY 2027', init: 0, sessionOnce: true },
   { name: 'スニーカーアクセサリー', init: 0 },
   { name: 'ka-yu缶バッジ', init: 0 },
 ];
@@ -589,8 +589,20 @@ let history = JSON.parse(localStorage.getItem('kayu-history2') || '[]');
 
 function loadPrizes() {
   const saved = localStorage.getItem('kayu-prizes2');
-  if (saved) return JSON.parse(saved);
-  return DEFAULT_PRIZES.map(p => ({ name: p.name, init: p.init, stock: p.init }));
+  if (saved) {
+    const loaded = JSON.parse(saved);
+    // 旧名称を新名称に移行
+    loaded.forEach(p => {
+      if (p.name === 'ka-yu-chan 2027 PDFカレンダー') p.name = 'ka-yu THE LIVE DIARY 2027';
+    });
+    // sessionOnceフラグをDEFAULT_PRIZESから補完
+    loaded.forEach(p => {
+      const def = DEFAULT_PRIZES.find(d => d.name === p.name);
+      if (def && def.sessionOnce) p.sessionOnce = true;
+    });
+    return loaded;
+  }
+  return DEFAULT_PRIZES.map(p => ({ name: p.name, init: p.init, stock: p.init, ...(p.sessionOnce ? { sessionOnce: true } : {}) }));
 }
 
 function savePrizes() { localStorage.setItem('kayu-prizes2', JSON.stringify(prizes)); }
@@ -636,16 +648,17 @@ function ensureVariety(results) {
   if (uniqueTypes.size >= 2) return;
 
   const dominant = valid[0];
-  // 在庫を一時的に1戻してから別の景品を引く
+  // sessionOnce景品で既に当選済みのものを除外した抽選
   prizes[dominant].stock++;
-  const alt = drawOneExcluding(dominant);
+  const excl = new Set([dominant]);
+  prizes.forEach((p, i) => { if (p.sessionOnce && sessionOnceDrewSet.has(i)) excl.add(i); });
+  const alt = drawOne(excl);
   prizes[dominant].stock--;
-  if (alt < 0) return; // 他に在庫がなければ諦める
+  if (alt < 0) return;
 
-  // ランダムな1枚を差し替え（在庫の帳尻を合わせる）
   const pos = Math.floor(Math.random() * results.length);
-  prizes[results[pos]].stock++; // 差し替え前の景品の在庫を戻す
-  prizes[alt].stock--;           // 新しい景品の在庫を減らす
+  prizes[results[pos]].stock++;
+  prizes[alt].stock--;
   results[pos] = alt;
 }
 
