@@ -110,6 +110,31 @@
       color: var(--white);
     }
 
+    .count-custom-wrap {
+      margin-bottom: 16px;
+    }
+
+    .count-custom-input {
+      background: #0d0d0d;
+      border: 1px solid #2a2a2a;
+      color: var(--white);
+      font-size: 1rem;
+      font-family: inherit;
+      font-weight: 900;
+      text-align: center;
+      width: 160px;
+      height: 46px;
+      outline: none;
+      padding: 0 10px;
+      -moz-appearance: textfield;
+    }
+
+    .count-custom-input::-webkit-outer-spin-button,
+    .count-custom-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    .count-custom-input:focus { border-color: var(--red); }
+    .count-custom-input.selected { border-color: var(--red); color: var(--red); }
+
     /* キャラクター */
     .character-wrap {
       position: relative;
@@ -508,6 +533,9 @@
   <div class="logo-divider"></div>
   <div class="count-select-label">— 枚数を選んでタップ —</div>
   <div class="count-select" id="countSelect"></div>
+  <div class="count-custom-wrap" onclick="event.stopPropagation()">
+    <input type="number" id="countCustom" class="count-custom-input" min="11" max="999" placeholder="11以上を入力">
+  </div>
   <div class="character-wrap" onclick="onStandbyTap()">
     <img class="character-img" src="character.png" alt="ka-yu">
   </div>
@@ -880,16 +908,37 @@ function renderCountSelect() {
     <button class="count-btn${n === drawCount ? ' selected' : ''}"
       onclick="selectCount(${n}, event)">${n}</button>
   `).join('');
+  const input = document.getElementById('countCustom');
+  if (drawCount > 10) {
+    input.value = drawCount;
+    input.classList.add('selected');
+  } else {
+    input.value = '';
+    input.classList.remove('selected');
+  }
 }
 
 function selectCount(n, e) {
-  e.stopPropagation(); // 親（待機画面）へのタップ伝播を止める
+  e.stopPropagation();
   drawCount = n;
   saveDrawCount();
   renderCountSelect();
 }
 
+function onCustomCountInput(e) {
+  e.stopPropagation();
+  const v = parseInt(document.getElementById('countCustom').value);
+  if (v >= 11) {
+    drawCount = v;
+    saveDrawCount();
+    // ボタンの選択状態を外す
+    document.querySelectorAll('.count-btn').forEach(b => b.classList.remove('selected'));
+    document.getElementById('countCustom').classList.add('selected');
+  }
+}
+
 // ======= 初期化 =======
+document.getElementById('countCustom').addEventListener('input', onCustomCountInput);
 renderCountSelect();
 
 // PWA Service Worker
